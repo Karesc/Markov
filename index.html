@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadenas de Márkov y Dinámica Matricial</title>
+    <style>
+        :root {
+            --bg-dark: #070b14;
+            --bg-card: rgba(16, 25, 45, 0.86);
+            --bg-inset: rgba(9, 15, 28, 0.92);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-amber: #fbbf24;
+            --accent-cyan: #38bdf8;
+            --accent-violet: #a78bfa;
+            --border: rgba(148, 163, 184, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background:
+                radial-gradient(circle at 15% 12%, rgba(251, 191, 36, 0.14), transparent 38%),
+                radial-gradient(circle at 85% 20%, rgba(167, 139, 250, 0.15), transparent 40%),
+                radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.1), transparent 45%),
+                var(--bg-dark);
+            color: var(--text-main);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 2rem 1.25rem 4rem;
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 1.8rem 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+        }
+
+        .pill {
+            display: inline-block;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--accent-amber);
+            background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            padding: 0.25rem 0.8rem;
+            border-radius: 999px;
+            margin-bottom: 0.7rem;
+        }
+
+        h1 {
+            font-size: clamp(1.7rem, 3.4vw, 2.45rem);
+            font-weight: 800;
+            background: linear-gradient(90deg, #f8fafc, var(--accent-amber), var(--accent-violet));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            color: var(--text-muted);
+            max-width: 820px;
+            margin: 0 auto;
+            font-size: 0.96rem;
+        }
+
+        .controls-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 1.35rem;
+            margin-bottom: 2rem;
+            align-items: center;
+        }
+
+        .control {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .control-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        .control-top span.val {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: var(--accent-amber);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-amber);
+            cursor: pointer;
+        }
+
+        .metric-box {
+            background: var(--bg-inset);
+            border: 1px solid rgba(251, 191, 36, 0.32);
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.85rem;
+            color: var(--accent-amber);
+        }
+
+        .visual-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.4rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .card h2 {
+            font-size: 1.05rem;
+            color: var(--text-main);
+        }
+
+        .card p {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+        }
+
+        .canvas-box {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: #04070f;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .math-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .math-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.25rem;
+        }
+
+        .math-box h3 {
+            font-size: 0.98rem;
+            color: var(--accent-amber);
+            margin-bottom: 0.45rem;
+        }
+
+        .math-box p {
+            font-size: 0.87rem;
+            color: var(--text-muted);
+        }
+
+        .math-box code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: #f8fafc;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 0.1rem 0.38rem;
+            border-radius: 5px;
+            font-size: 0.82rem;
+        }
+
+        @media (max-width: 900px) {
+            .visual-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="pill">Álgebra Lineal Estocástica</div>
+        <h1>Cadenas de Márkov y Equilibrio Espectral</h1>
+        <p>
+            Modela el flujo de ocupación o movilidad entre <strong>6 nodos espaciales</strong> mediante una matriz estocástica
+            <strong>P</strong>. Cada paso multiplica el vector de distribución <strong>pₜ</strong> por <strong>P</strong> hasta
+            converger al vector estacionario <strong>π</strong> asociado al eigenvalor dominante <strong>λ₁ = 1</strong>.
+        </p>
+    </header>
+
+    <div class="controls-bar">
+        <div class="control">
+            <div class="control-top">
+                <label for="stepSlider">Paso temporal (t)</label>
+                <span class="val" id="stepVal">8</span>
+            </div>
+            <input type="range" id="stepSlider" min="0" max="40" step="1" value="8">
+        </div>
+
+        <div class="control">
+            <div class="control-top">
+                <label for="hubSlider">Atracción del nodo central (w)</label>
+                <span class="val" id="hubVal">0.35</span>
+            </div>
+            <input type="range" id="hubSlider" min="0.05" max="0.75" step="0.05" value="0.35">
+        </div>
+
+        <div class="control">
+            <div class="control-top">
+                <label for="persistSlider">Persistencia local (pᵢᵢ)</label>
+                <span class="val" id="persistVal">0.30</span>
+            </div>
+            <input type="range" id="persistSlider" min="0.05" max="0.70" step="0.05" value="0.30">
+        </div>
+
+        <div class="metric-box" id="tvBox">
+            Distancia ‖pₜ − π‖₁: --
+        </div>
+    </div>
+
+    <div class="visual-grid">
+        <div class="card">
+            <h2>1. Red de Transición y Masa Actual (pₜ)</h2>
+            <p>Tamaño y color de cada nodo según su probabilidad pₜ(i); grosor de arista proporcional a Pᵢⱼ.</p>
+            <div class="canvas-box"><canvas id="graphCanvas"></canvas></div>
+        </div>
+
+        <div class="card">
+            <h2>2. Matriz de Transición Estocástica (P)</h2>
+            <p>Cada fila suma 1.00 (∑ⱼ Pᵢⱼ = 1). Filas claras indican mayor probabilidad de paso.</p>
+            <div class="canvas-box"><canvas id="matrixCanvas"></canvas></div>
+        </div>
+
+        <div class="card">
+            <h2>3. Convergencia hacia el Equilibrio (π)</h2>
+            <p>Comparación entre distribución actual pₜ (cian) y distribución estacionaria π (ámbar).</p>
+            <div class="canvas-box"><canvas id="eqCanvas"></canvas></div>
+        </div>
+    </div>
+
+    <div class="math-strip">
+        <div class="math-box">
+            <h3>1. Matrices Estocásticas por Filas</h3>
+            <p>
+                Una matriz <code>P ∈ ℝⁿˣⁿ</code> con entradas no negativas y suma unitaria en cada fila conserva la
+                norma <code>L₁</code> de vectores de probabilidad: si <code>pₜ ≥ 0</code> y <code>∑ pₜ(i) = 1</code>,
+                entonces <code>pₜ P</code> mantiene ambas propiedades.
+            </p>
+        </div>
+
+        <div class="math-box">
+            <h3>2. Vector Estacionario (πᵀ P = πᵀ)</h3>
+            <p>
+                Por el teorema de Perron-Frobenius para cadenas irreducibles y aperiódicas, el radio espectral es
+                <code>ρ(P) = 1</code> y existe un único vector estacionario positivo <code>π</code> que actúa como punto
+                fijo de la iteración.
+            </p>
+        </div>
+
+        <div class="math-box">
+            <h3>3. Velocidad de Mezcla y Segundo Eigenvalor</h3>
+            <p>
+                La rapidez con la que <code>pₜ</code> se aproxima a <code>π</code> está gobernada por el segundo
+                eigenvalor en magnitud <code>|λ₂|</code>: cuanto menor sea <code>|λ₂|</code>, más rápida es la relajación al equilibrio.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+const N = 6;
+const labels = ['N0', 'N1', 'N2', 'N3', 'N4', 'N5'];
+
+function buildTransitionMatrix(hubWeight, persist) {
+    // Grafo circular N0-N1-N2-N3-N4-N5 con acoplamiento hacia N0 (hub) y persistencia diagonal
+    const P = Array.from({ length: N }, () => new Float64Array(N));
+    for (let i = 0; i < N; i++) {
+        const prev = (i - 1 + N) % N;
+        const next = (i + 1) % N;
+        const raw = new Float64Array(N);
+
+        raw[i] = persist;
+        if (i !== 0) {
+            raw[0] += hubWeight * 0.65;
+            raw[prev] += 0.18;
+            raw[next] += 0.18;
+        } else {
+            raw[1] += 0.22;
+            raw[5] += 0.22;
+            raw[2] += 0.12;
+            raw[4] += 0.12;
+        }
+
+        let sum = 0;
+        for (let j = 0; j < N; j++) sum += raw[j];
+        for (let j = 0; j < N; j++) P[i][j] = raw[j] / sum;
+    }
+    return P;
+}
+
+function stepDistribution(p, P) {
+    const next = new Float64Array(N);
+    for (let j = 0; j < N; j++) {
+        let s = 0;
+        for (let i = 0; i < N; i++) s += p[i] * P[i][j];
+        next[j] = s;
+    }
+    return next;
+}
+
+function stationaryDistribution(P) {
+    let pi = new Float64Array(N).fill(1 / N);
+    for (let k = 0; k < 200; k++) {
+        pi = stepDistribution(pi, P);
+    }
+    return pi;
+}
+
+function setupCanvas(id) {
+    const canvas = document.getElementById(id);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    return { canvas, ctx: canvas.getContext('2d'), w: canvas.width, h: canvas.height };
+}
+
+function drawGraph(p, P) {
+    const { ctx, w, h } = setupCanvas('graphCanvas');
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const radius = Math.min(w, h) * 0.34;
+
+    const nodes = Array.from({ length: N }, (_, i) => {
+        const angle = -Math.PI / 2 + (i / N) * Math.PI * 2;
+        return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+    });
+
+    // Aristas dirigidas P[i][j]
+    for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+            if (i === j || P[i][j] < 0.04) continue;
+            const a = nodes[i];
+            const b = nodes[j];
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(0.85, P[i][j] * 1.6)})`;
+            ctx.lineWidth = Math.max(1, P[i][j] * 9);
+            ctx.stroke();
+        }
+    }
+
+    // Nodos
+    for (let i = 0; i < N; i++) {
+        const n = nodes[i];
+        const r = Math.max(14, Math.min(36, 12 + p[i] * 75));
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#111c33';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = `600 ${Math.max(11, Math.floor(w * 0.028))}px ui-monospace, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labels[i], n.x, n.y - 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = `${Math.max(10, Math.floor(w * 0.024))}px ui-monospace, monospace`;
+        ctx.fillText(`${(p[i] * 100).toFixed(0)}%`, n.x, n.y + 9);
+    }
+}
+
+function drawMatrix(P) {
+    const { ctx, w, h } = setupCanvas('matrixCanvas');
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = Math.floor(w * 0.12);
+    const gridW = w - pad * 1.4;
+    const gridH = h - pad * 1.4;
+    const cellW = gridW / N;
+    const cellH = gridH / N;
+    const ox = pad * 1.1;
+    const oy = pad * 0.6;
+
+    for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+            const val = P[i][j];
+            const x = ox + j * cellW;
+            const y = oy + i * cellH;
+            const alpha = Math.min(1, 0.12 + val * 1.8);
+            ctx.fillStyle = `rgba(167, 139, 250, ${alpha})`;
+            ctx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = `${Math.max(10, Math.floor(cellW * 0.24))}px ui-monospace, monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(val.toFixed(2), x + cellW * 0.5, y + cellH * 0.5);
+        }
+    }
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = `${Math.max(11, Math.floor(w * 0.026))}px sans-serif`;
+    ctx.textAlign = 'center';
+    for (let j = 0; j < N; j++) {
+        ctx.fillText(labels[j], ox + (j + 0.5) * cellW, oy + gridH + 18);
+    }
+    ctx.textAlign = 'right';
+    for (let i = 0; i < N; i++) {
+        ctx.fillText(labels[i], ox - 10, oy + (i + 0.5) * cellH);
+    }
+}
+
+function drawEquilibrium(p, pi, tStep) {
+    const { ctx, w, h } = setupCanvas('eqCanvas');
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 44;
+    const padR = 20;
+    const padT = 32;
+    const padB = 42;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const groupW = plotW / N;
+    const barW = groupW * 0.32;
+
+    const maxVal = Math.max(0.45, ...p, ...pi);
+
+    for (let i = 0; i < N; i++) {
+        const baseX = padL + i * groupW + groupW * 0.15;
+        const hP = (p[i] / maxVal) * plotH;
+        const hPi = (pi[i] / maxVal) * plotH;
+
+        // Barra p_t
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(baseX, padT + plotH - hP, barW, hP);
+
+        // Barra pi
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(baseX + barW + 4, padT + plotH - hPi, barW, hPi);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = `12px ui-monospace, monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(labels[i], baseX + barW + 2, padT + plotH + 18);
+    }
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`■ p_${tStep} (actual)`, padL, 18);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText('■ π (estacionaria)', padL + 115, 18);
+}
+
+function updateMarkov() {
+    const tStep = parseInt(document.getElementById('stepSlider').value, 10);
+    const hubWeight = parseFloat(document.getElementById('hubSlider').value);
+    const persist = parseFloat(document.getElementById('persistSlider').value);
+
+    document.getElementById('stepVal').textContent = tStep;
+    document.getElementById('hubVal').textContent = hubWeight.toFixed(2);
+    document.getElementById('persistVal').textContent = persist.toFixed(2);
+
+    const P = buildTransitionMatrix(hubWeight, persist);
+    const pi = stationaryDistribution(P);
+
+    // Distribución inicial concentrada en N3
+    let p = new Float64Array(N).fill(0);
+    p[3] = 1.0;
+    for (let s = 0; s < tStep; s++) {
+        p = stepDistribution(p, P);
+    }
+
+    let l1Diff = 0;
+    for (let i = 0; i < N; i++) l1Diff += Math.abs(p[i] - pi[i]);
+    document.getElementById('tvBox').textContent = `Distancia ‖p_${tStep} − π‖₁: ${l1Diff.toFixed(4)}`;
+
+    drawGraph(p, P);
+    drawMatrix(P);
+    drawEquilibrium(p, pi, tStep);
+}
+
+['stepSlider', 'hubSlider', 'persistSlider'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateMarkov);
+});
+
+window.addEventListener('resize', updateMarkov);
+updateMarkov();
+</script>
+</body>
+</html>
